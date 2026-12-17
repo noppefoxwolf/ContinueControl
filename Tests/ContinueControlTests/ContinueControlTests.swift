@@ -38,4 +38,57 @@ struct ContinueControlTests {
         second.continueControl = nil
         #expect(second.contentInset.bottom == 20)
     }
+
+    @Test
+    func `Scroll view deallocates cleanly with attached control`() {
+        weak var weakScrollView: UIScrollView?
+        weak var weakControl: ContinueControl?
+
+        autoreleasepool {
+            let scrollView = UIScrollView(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
+            let control = ContinueControl()
+            scrollView.continueControl = control
+            scrollView.layoutIfNeeded()
+            weakScrollView = scrollView
+            weakControl = control
+            #expect(weakScrollView != nil)
+            #expect(weakControl != nil)
+        }
+
+        #expect(weakScrollView == nil)
+        #expect(weakControl == nil)
+    }
+
+    @Test
+    func `Re-adding control to same scroll view does not duplicate constraints or inset`() {
+        let scrollView = UIScrollView(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
+        let control = ContinueControl()
+
+        scrollView.continueControl = control
+        let initialConstraintCount = control.constraints.count
+        #expect(scrollView.contentInset.bottom == control.height)
+
+        scrollView.addSubview(control)
+        #expect(scrollView.contentInset.bottom == control.height)
+        #expect(control.constraints.count == initialConstraintCount)
+    }
+
+    @Test
+    func `Scrolling near bottom triggers continuing`() {
+        let scrollView = UIScrollView(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
+        scrollView.contentSize = CGSize(width: 320, height: 1000)
+        let control = ContinueControl()
+        var triggerCount = 0
+
+        control.addAction(UIAction { _ in
+            triggerCount += 1
+        }, for: .primaryActionTriggered)
+
+        scrollView.continueControl = control
+        #expect(triggerCount == 0)
+
+        scrollView.contentOffset = CGPoint(x: 0, y: 600)
+        #expect(triggerCount == 1)
+        #expect(control.isContinuing)
+    }
 }
